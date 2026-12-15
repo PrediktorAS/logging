@@ -1,0 +1,68 @@
+name: Publish NuGet packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: publish-nuget
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write # required for NuGet trusted publishing (OIDC)
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.x'
+
+      - name: Restore
+        run: dotnet restore ./logging.sln
+
+      - name: Build
+        run: |
+          dotnet build ./logging.sln \
+            --configuration Release \
+            --no-restore
+
+      - name: Pack
+        run: |
+          dotnet pack ./logging.sln \
+            --configuration Release \
+            --no-build \
+            --output ${{ github.workspace }}/artifacts/packages \
+            -p:IncludeSymbols=true \
+            -p:SymbolPackageFormat=snupkg
+
+      - name: Upload packages as artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: packages
+          path: ${{ github.workspace }}/artifacts/packages
+
+      - name: NuGet login (OIDC -> temporary API key)
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        run: |
+          dotnet nuget push "${{ github.workspace }}/artifacts/packages/*.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --skip-duplicate
