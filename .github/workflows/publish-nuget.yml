@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Push packages to nuget.org (unchecked = build and pack only)'
+        type: boolean
+        default: false
 
 concurrency:
   group: publish-nuget
@@ -54,12 +60,14 @@ jobs:
           path: ${{ github.workspace }}/artifacts/packages
 
       - name: NuGet login (OIDC -> temporary API key)
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        if: github.event_name == 'push' || inputs.publish
+        uses:
         id: login
         with:
           user: PrediktorAS
 
       - name: Push to nuget.org
+        if: github.event_name == 'push' || inputs.publish
         run: |
           dotnet nuget push "${{ github.workspace }}/artifacts/packages/*.nupkg" \
             --source https://api.nuget.org/v3/index.json \
