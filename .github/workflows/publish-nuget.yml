@@ -14,7 +14,6 @@ permissions: {}
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: nuget
     permissions:
       contents: read
       id-token: write # required for NuGet trusted publishing (OIDC)
@@ -58,7 +57,7 @@ jobs:
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: login
         with:
-          user: ${{ secrets.NUGET_USER }}
+          user: PrediktorAS
 
       - name: Push to nuget.org
         run: |
