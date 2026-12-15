@@ -1,10 +1,52 @@
-How to update these packages:
+# How to update these packages:
 
 Update version numbers in the .csproj files for both Prediktor.Log and Prediktor.Log4Net. The version number is in the <Version> tag.
-Rebuild solution and pack new NuGet packages (Right click on Project -> Pack).
-Finally push these packages to NuGet using the following commands in the terminal
-(replace <Nuget: publish_key_4 from Keeper> with your actual API key):
+Push these packages to NuGet. See below.
 
+# Publishing Prediktor.Log and Prediktor.Log4Net to nuget.org
 
-dotnet nuget push "D:\GitHub\logging\Prediktor.Log\bin\Release\Prediktor.Log.1.0.10.nupkg" --source https://api.nuget.org/v3/index.json --api-key <Nuget: publish_key_4 from Keeper> --skip-duplicate
-dotnet nuget push "D:\GitHub\logging\Prediktor.Log4Net\bin\Release\Prediktor.Log4Net.1.0.10.nupkg" --source https://api.nuget.org/v3/index.json --api-key <Nuget: publish_key_4 from Keeper> --skip-duplicate
+This document is a reference for how **Prediktor.Log** and **Prediktor.Log4Net** are published to nuget.org from the GitHub repository `PrediktorAS/logging`.
+
+## Overview
+
+- **Workflow:** `.github/workflows/publish-nuget.yml`
+- **Triggers:** Push a tag beginning with `v` (for example, `v1.0.12`), or run the workflow manually from GitHub Actions.
+- **Pipeline:** Build (Release) → pack (`.nupkg` and `.snupkg`) → upload build artifacts → log in to NuGet → publish to nuget.org.
+- **Versioning:** Versions are set manually in the `.csproj` files. The Git tag does **not** determine the package version.
+
+## Security
+
+- No NuGet API key is stored in GitHub. NuGet Trusted Publishing exchanges a short-lived GitHub identity token for a temporary API key (valid for approximately one hour).
+- The job has repository read access and permission to request an identity token only.
+- Checkout does not retain Git credentials (`persist-credentials: false`).
+- The NuGet login action is pinned to an exact commit (`NuGet/login@8d19675…`, v1.2.0).
+- `--skip-duplicate` skips an already-published version instead of failing the workflow.
+
+## nuget.org configuration
+
+The Trusted Publishing policy was created by user `christian.fjeld`:
+
+- **Package owner:** `PrediktorAS`
+- **Repository owner:** `PrediktorAS`
+- **Repository:** `logging`
+- **Workflow:** `publish-nuget.yml`
+- **Environment:** None
+
+> **Important:** The `user:` value in the workflow's NuGet login step must match the policy creator (`christian.fjeld`), not the package owner. If someone else takes over publishing, they must create their own policy and update the `user:` value.
+
+## GitHub configuration
+
+- No secrets, environments, or additional admin settings are required.
+- **Optional:** An organization admin can create a tag ruleset for `v*` to restrict who can trigger a release.
+
+## How to release
+
+1. **Update package versions:**
+   - `Prediktor.Log/Prediktor.Log.csproj`: `<Version>`
+   - `Prediktor.Log4Net/Prediktor.Log4Net.csproj`: `<PackageVersion>`
+2. **Commit and push** the changes to `main`.
+3. **Publish** by pushing a version tag:
+
+   ```bash
+   git tag v1.0.12
+   git push origin v1.0.12
